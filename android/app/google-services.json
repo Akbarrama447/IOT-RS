@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "754327401521",
+    "firebase_url": "https://uts-iot-b5645-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "uts-iot-b5645",
+    "storage_bucket": "uts-iot-b5645.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:754327401521:android:60a65530cf9d1e800c5110",
+        "android_client_info": {
+          "package_name": "akbarrama.com"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDh0PfOm6TmdqZuHijlGWC8-YoHQ54AF6I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
