@@ -8,135 +8,176 @@ void main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  runApp(const PasienApp());
+  runApp(const PerawatApp());
 }
 
-class PasienApp extends StatelessWidget {
-  const PasienApp({super.key});
+class PerawatApp extends StatelessWidget {
+  const PerawatApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Aplikasi Pasien',
+      title: 'Monitoring Pasien - Perawat',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        primarySwatch: Colors.blue,
+        primarySwatch: Colors.teal,
         useMaterial3: true,
       ),
-      home: const PasienPage(),
+      home: const PerawatPage(),
     );
   }
 }
 
-class PasienPage extends StatefulWidget {
-  const PasienPage({super.key});
+class PerawatPage extends StatefulWidget {
+  const PerawatPage({super.key});
 
   @override
-  State<PasienPage> createState() => _PasienPageState();
+  State<PerawatPage> createState() => _PerawatPageState();
 }
 
-class _PasienPageState extends State<PasienPage> {
+class _PerawatPageState extends State<PerawatPage> {
   final DatabaseReference _dbRef = FirebaseDatabase.instance.ref("pasien");
-
-  // Data pasien bisa ditambah sesuai jumlah pasien
-  final List<Map<String, String>> pasienList = [
-    {'id': 'pasien 1', 'nama': 'Pasien 1'},
-    {'id': 'pasien 2', 'nama': 'Pasien 2'},
-  ];
-
-  // Simpan status lokal biar UI langsung berubah tanpa reload
-  final Map<String, int> _statusMap = {};
+  Map<String, dynamic> pasienData = {};
 
   @override
   void initState() {
     super.initState();
-    _listenToStatus();
+    _listenToPasienData();
   }
 
-  void _listenToStatus() {
-    for (var pasien in pasienList) {
-      _dbRef.child(pasien['id']!).onValue.listen((event) {
-        final data = event.snapshot.value as Map?;
-        if (data != null) {
-          setState(() {
-            _statusMap[pasien['id']!] = data['status'] ?? 0;
-          });
-        }
-      });
-    }
+  void _listenToPasienData() {
+    _dbRef.onValue.listen((event) {
+      final data = event.snapshot.value;
+      if (data != null && data is Map) {
+        setState(() {
+          pasienData = Map<String, dynamic>.from(data);
+        });
+      }
+    });
   }
 
-  void _toggleBantuan(String id, String nama) {
-    final currentStatus = _statusMap[id] ?? 0;
-    final newStatus = currentStatus == 1 ? 0 : 1;
-
-    _dbRef.child(id).update({
-      'status': newStatus,
-      'pesan': newStatus == 1 ? '$nama meminta bantuan' : '',
+  void _resetStatus(String id, String nama) async {
+    await _dbRef.child(id).update({
+      'status': 0,
+      'pesan': '',
       'nama': nama,
     });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$nama telah direset ke kondisi normal ✅'),
+        backgroundColor: Colors.green,
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final pasienKeys = pasienData.keys.toList();
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('🧑‍⚕️ Aplikasi Pasien'),
+        title: const Text('👩‍⚕️ Aplikasi Perawat'),
         centerTitle: true,
       ),
-      body: ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: pasienList.length,
-        itemBuilder: (context, index) {
-          final pasien = pasienList[index];
-          final id = pasien['id']!;
-          final nama = pasien['nama']!;
-          final status = _statusMap[id] ?? 0;
+      body: pasienData.isEmpty
+          ? const Center(child: CircularProgressIndicator())
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: pasienKeys.length,
+              itemBuilder: (context, index) {
+                final key = pasienKeys[index];
+                final data = Map<String, dynamic>.from(pasienData[key]);
+                final nama = data['nama'] ?? 'Tanpa Nama';
+                final pesan = data['pesan'] ?? '';
+                final status = data['status'] ?? 0;
 
-          return Card(
-            margin: const EdgeInsets.symmetric(vertical: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
+                return Card(
+                  elevation: 5,
+                  margin: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 25,
+                              backgroundColor:
+                                  status == 1 ? Colors.red : Colors.green,
+                              child: Icon(
+                                status == 1 ? Icons.warning : Icons.check,
+                                color: Colors.white,
+                                size: 28,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Text(
+                                nama,
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          status == 1
+                              ? pesan
+                              : "Pasien dalam kondisi normal",
+                          style: TextStyle(
+                            fontSize: 16,
+                            color:
+                                status == 1 ? Colors.red[700] : Colors.grey[700],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Tombol reset kalau pasien minta bantuan
+                        if (status == 1)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: ElevatedButton.icon(
+                              onPressed: () => _resetStatus(key, nama),
+                              icon: const Icon(Icons.restore),
+                              label: const Text("Selesai / Reset"),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.teal,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 20, vertical: 12),
+                                textStyle: const TextStyle(
+                                    fontSize: 16, color: Colors.white),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
-            elevation: 4,
-            child: ListTile(
-              contentPadding:
-                  const EdgeInsets.symmetric(vertical: 12, horizontal: 20),
-              title: Text(
-                nama,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              subtitle: Text(
-                status == 1
-                    ? '$nama sedang meminta bantuan 🚨'
-                    : 'Tidak ada permintaan bantuan',
-                style: TextStyle(
-                  color: status == 1 ? Colors.red : Colors.grey[700],
-                  fontSize: 16,
-                ),
-              ),
-              trailing: ElevatedButton.icon(
-                onPressed: () => _toggleBantuan(id, nama),
-                icon: Icon(
-                  status == 1 ? Icons.cancel : Icons.warning,
-                  color: Colors.white,
-                ),
-                label: Text(
-                  status == 1 ? 'Batal' : 'Minta Bantuan',
-                  style: const TextStyle(color: Colors.white),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: status == 1 ? Colors.red : Colors.blue,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                ),
-              ),
+      bottomNavigationBar: Container(
+        padding: const EdgeInsets.all(12),
+        color: Colors.teal.shade50,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.info_outline, color: Colors.teal),
+            const SizedBox(width: 8),
+            Text(
+              'Update realtime dari Firebase',
+              style: TextStyle(color: Colors.teal[700]),
             ),
-          );
-        },
+          ],
+        ),
       ),
     );
   }
